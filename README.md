@@ -38,7 +38,7 @@ When you slow down after running fast (e.g. uphill or in a turn), your heart rat
 
 A single fixed heart rate threshold does not work for both easy and faster runs: low enough to catch a bad reading early on an easy run, it gives false alerts at a faster pace. The defaults fit a runner with a rather low heart rate. Set your own reference points: in the first minutes of runs with a clean start, the heart rate should stay below the line, with some margin, while a bad reading should cross it as early as possible.
 
-The [HR limit calculator](https://stirnim.github.io/garmin-warmup-hr-guard/) ([docs/index.html](./docs/index.html)) helps you to choose the reference points: it shows the line for your settings, suggests a starting point from your threshold pace and threshold HR, and replays the alerts on FIT files of your own runs (read in the browser only, nothing is uploaded).
+The [HR limit calculator](https://stirnim.github.io/garmin-warmup-hr-guard/) helps you to choose the reference points: it shows the line for your settings, suggests a starting point from your threshold pace and threshold HR, and replays the alerts on FIT files of your own runs (read in the browser only, nothing is uploaded).
 
 ## Check window and alerts
 
