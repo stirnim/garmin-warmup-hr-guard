@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warmup HR Guard – HR limit calculator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --limit: #191919;
+    --alert-zone: rgba(220, 60, 61, 0.08);
+    --no-check: rgba(102, 102, 102, 0.08);
+    --critical: #dc3c3d;
+    --run-1: #257de0;
+    --run-2: #f47230;
+    --run-3: #00b894;
+    --run-other: #9c9c9c;
+    --accent: #e8541e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --limit: #efefef;
+      --alert-zone: rgba(220, 60, 61, 0.16);
+      --no-check: rgba(156, 156, 156, 0.10);
+      --run-1: #338ced;
+      --run-2: #e76624;
+      --run-3: #00a888;
+      --run-other: #6f6f6f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p { margin: 0 0 12px; }
+  .lead { color: var(--ink-2); max-width: 70ch; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin: 16px 0;
+  }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 20px; }
+  .field label { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+  .field input, .field select {
+    width: 100%;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    padding: 7px 10px;
+    border: 1px solid var(--axis);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .field .hint { font-size: 12px; color: var(--ink-2); margin-top: 3px; min-height: 1.3em; }
+  .field .hint.error { color: var(--critical); }
+  .group-title { font-weight: 600; margin: 0 0 10px; }
+  .group + .group { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--grid); }
+  details { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--grid); }
+  summary { cursor: pointer; font-weight: 600; }
+  details .fields { margin-top: 12px; }
+  button {
+    font: inherit;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #ffffff;
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--ink); border-color: var(--axis); }
+  .chart-wrap { position: relative; }
+  .chart-title { font-weight: 600; margin: 0 0 2px; }
+  .chart-sub { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
+  svg { display: block; width: 100%; height: auto; touch-action: none; }
+  svg text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+  svg text.label { fill: var(--ink); }
+  svg text.halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  td .legend-item { display: inline-flex; align-items: center; gap: 8px; }
+  svg text.alert-label { fill: var(--critical); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .swatch.line { height: 2px; border-radius: 1px; }
+  .swatch.dashed { height: 0; border-top: 2px dashed var(--limit); border-radius: 0; }
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    display: none;
+    z-index: 2;
+  }
+  .tooltip b { font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--grid); font-size: 14px; }
+  th { font-weight: 600; color: var(--ink-2); font-size: 13px; }
+  td.num, th.num { text-align: right; }
+  tr.selectable { cursor: pointer; }
+  tr.selected td { background: var(--no-check); }
+  .drop {
+    display: block;
+    margin-bottom: 12px;
+    border: 2px dashed var(--axis);
+    border-radius: 10px;
+    padding: 26px;
+    text-align: center;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .drop.over { border-color: var(--accent); color: var(--ink); }
+  .drop input { display: none; }
+  .note { font-size: 13px; color: var(--ink-2); }
+  .alert-text { color: var(--critical); font-weight: 600; }
+  .warn { color: var(--critical); font-size: 13px; }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  code { font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Warmup HR Guard – HR limit calculator</h1>
+  <p class="lead">
+    Warmup HR Guard is a Garmin Connect IQ data field that alerts you when the heart rate at the start
+    of a run is implausibly high for your pace, a typical sign of a bad optical or chest strap reading.
+    The HR limit depends on your pace and is set by two reference points. Use this page to choose them
+    and check them against your own runs.
+  </p>
+
+  <section class="card" aria-labelledby="settings-title">
+    <h2 id="settings-title" style="margin-top:0">Settings</h2>
+    <p class="note">Same names and defaults as in the Connect IQ app / Garmin Express.</p>
+
+    <div class="group">
+      <p class="group-title">Reference points</p>
+      <div class="fields">
+        <div class="field">
+          <label for="easyPace">Easy pace (min/km)</label>
+          <input id="easyPace" value="6:30" inputmode="decimal" autocomplete="off">
+          <div class="hint" id="easyPaceHint"></div>
+        </div>
+        <div class="field">
+          <label for="easyHr">HR limit at easy pace (bpm)</label>
+          <input id="easyHr" type="number" min="40" max="250" value="125">
+          <div class="hint" id="easyHrHint"></div>
+        </div>
+        <div class="field">
+          <label for="fastPace">Fast pace (min/km)</label>
+          <input id="fastPace" value="4:45" inputmode="decimal" autocomplete="off">
+          <div class="hint" id="fastPaceHint"></div>
+        </div>
+        <div class="field">
+          <label for="fastHr">HR limit at fast pace (bpm)</label>
+          <input id="fastHr" type="number" min="40" max="250" value="140">
+          <div class="hint" id="fastHrHint"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group-title">Alerts</p>
+      <div class="fields">
+        <div class="field">
+          <label for="windowMinutes">Check window (min)</label>
+          <input id="windowMinutes" type="number" min="1" max="999" value="5">
+          <div class="hint"></div>
+        </div>
+        <div class="field">
+          <label for="alertMode">Alert mode</label>
+          <select id="alertMode">
+            <option value="0">Once per activity</option>
+            <option value="1" selected>Repeat within the check window</option>
+          </select>
+          <div class="hint"></div>
+        </div>
+        <div class="field">
+          <label for="repeatInterval">Repeat interval (s)</label>
+          <input id="repeatInterval" type="number" min="10" max="900" value="30">
+          <div class="hint"></div>
+        </div>
+      </div>
+    </div>
+
+    <details>
+      <summary>Starting point from your threshold pace and threshold HR</summary>
+      <p class="note" style="margin-top:10px">
+        Garmin shows both in Garmin Connect under Performance Stats → Lactate Threshold. This is only a
+        rough first guess: fast point = threshold pace + 0:40 at 89% of the threshold HR (the top of
+        zone 2 in threshold-HR based zones), easy point = threshold pace + 2:25 at 79% of the threshold
+        HR. The rule is based on a single runner, so check the result with your own runs below. Threshold
+        values that changed a lot recently (illness, injury, fast progress) are a poor basis: then rather
+        start from your own runs.
+      </p>
+      <div class="fields">
+        <div class="field">
+          <label for="ltPace">Threshold pace (min/km)</label>
+          <input id="ltPace" placeholder="e.g. 4:05" inputmode="decimal" autocomplete="off">
+          <div class="hint" id="ltPaceHint"></div>
+        </div>
+        <div class="field">
+          <label for="ltHr">Threshold HR (bpm)</label>
+          <input id="ltHr" type="number" min="80" max="230" placeholder="e.g. 165">
+          <div class="hint" id="ltHrHint"></div>
+        </div>
+        <div class="field" style="align-self:center">
+          <button id="applyLt" type="button">Use as reference points</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="limit-title">
+    <p class="chart-title" id="limit-title">HR limit by pace</p>
+    <p class="chart-sub" id="limitSub"></p>
+    <div class="chart-wrap" id="limitWrap">
+      <svg id="limitChart" role="img" aria-labelledby="limit-title limitSub"></svg>
+      <div class="tooltip" id="limitTip"></div>
+    </div>
+    <div class="legend" id="limitLegend"></div>
+    <details style="border-top:none; padding-top:0; margin-top:14px">
+      <summary>Table: HR limit by pace</summary>
+      <table id="limitTable" style="margin-top:10px"></table>
+    </details>
+  </section>
+
+  <h2>Check with your own runs</h2>
+  <p class="lead">
+    Download the original FIT file of a few runs from Garmin Connect (activity → ⚙ → Export Original,
+    then unzip) and drop them here. Ideally use runs with a bad start and runs with a clean start.
+    The files are read in your browser only and never uploaded.
+  </p>
+  <div class="card">
+    <label class="drop" id="drop">
+      <input type="file" id="fileInput" accept=".fit,.FIT" multiple>
+      Drop FIT files here or click to choose
+    </label>
+    <p class="warn" id="fileErrors"></p>
+    <table id="runTable" hidden></table>
+  </div>
+
+  <section class="card" id="replayCard" hidden aria-labelledby="replay-title">
+    <p class="chart-title" id="replay-title">Replay of the check window</p>
+    <p class="chart-sub" id="replaySub"></p>
+    <div class="chart-wrap" id="replayWrap">
+      <svg id="replayChart" role="img" aria-labelledby="replay-title replaySub"></svg>
+      <div class="tooltip" id="replayTip"></div>
+    </div>
+    <div class="legend" id="replayLegend"></div>
+  </section>
+
+  <h2>How to choose the reference points</h2>
+  <ul class="lead">
+    <li>In runs with a clean start, the heart rate in the check window should stay below the line,
+      with some margin. Otherwise you get false alerts.</li>
+    <li>In runs with a bad start, the heart rate should cross the line as early as possible.</li>
+    <li>Choose the easy pace near your usual easy pace and the fast pace near the fastest pace you
+      would run in the first minutes. Faster than the fast pace there is no check at all.</li>
+    <li>In the first minutes your heart rate still lags behind your effort, so the limit can be lower
+      than your heart rate at the same pace later in a run.</li>
+  </ul>
+  <p class="note">
+    The alert fires when the heart rate stays above the limit for 5 seconds in a row while you move
+    (faster than 16:40 min/km) and the activity timer runs. As the heart rate lags behind a slowdown,
+    the limit uses the faster of the current pace and the average pace of the last 60 seconds. This page uses the same logic as the data
+    field, replayed on the recorded data once per second of timer time.
+  </p>
+</main>
+
+<script>
+"use strict";
+
+// ---- Alert logic, mirrors source/WarmupHrGuardView.mc ----------------------
+
+const DEFAULTS = { easyPace: 390, easyHr: 125, fastPace: 285, fastHr: 140, windowMinutes: 5, alertMode: 1, repeatInterval: 30 };
+const TRIGGER_CONFIRM_SECONDS = 5;
+const MIN_MOVING_SPEED = 1.0;
+const PACE_AVERAGE_SECONDS = 60;
+const MIN_PACE = 120;
+const MAX_PACE = 900;
+
+// Parses "4:45", "4.45" or "5" to seconds per km, null if invalid (same rules as the app).
+function parsePace(text) {
+  let minutes = 0, seconds = 0, minuteDigits = 0, secondDigits = 0, hasSeparator = false;
+  for (const c of String(text)) {
+    if (c === " ") continue;
+    if (c === ":" || c === ".") {
+      if (hasSeparator || minuteDigits === 0) return null;
+      hasSeparator = true;
+      continue;
+    }
+    if (c < "0" || c > "9") return null;
+    const digit = c.charCodeAt(0) - 48;
+    if (hasSeparator) { seconds = seconds * 10 + digit; secondDigits++; }
+    else { minutes = minutes * 10 + digit; minuteDigits++; }
+  }
+  if (minuteDigits === 0 || minuteDigits > 2) return null;
+  if (hasSeparator && (secondDigits !== 2 || seconds > 59)) return null;
+  const pace = minutes * 60 + seconds;
+  return (pace < MIN_PACE || pace > MAX_PACE) ? null : pace;
+}
+
+function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+
+// HR limit for a pace (s/km), null when faster than the fast pace (no check).
+function limitAtPace(pace, cfg) {
+  if (pace < cfg.fastPace) return null;
+  if (pace >= cfg.easyPace) return cfg.easyHr;
+  return cfg.fastHr + (pace - cfg.fastPace) * (cfg.easyHr - cfg.fastHr) / (cfg.easyPace - cfg.fastPace);
+}
+
+// Uses the faster of the current speed and the average speed of the last
+// PACE_AVERAGE_SECONDS, as the heart rate lags behind a slowdown.
+function limitAtSpeed(speed, averageSpeed, cfg) {
+  if (speed == null || speed < MIN_MOVING_SPEED) return null;
+  return limitAtPace(1000 / Math.max(speed, averageSpeed), cfg);
+}
+
+// Replays the data field once per second of timer time within the check window.
+function simulate(run, cfg) {
+  const windowSec = cfg.windowMinutes * 60;
+  let triggerSeconds = 0, lastAlert = null;
+  const alerts = [], points = [], speeds = [];
+  let speedSum = 0;
+  for (const s of run.samples) {
+    if (s.t > windowSec) break;
+    const value = s.speed != null && s.speed > 0 ? s.speed : 0;
+    speeds.push(value);
+    speedSum += value;
+    if (speeds.length > PACE_AVERAGE_SECONDS) speedSum -= speeds.shift();
+    const limit = limitAtSpeed(s.speed, speedSum / speeds.length, cfg);
+    const over = s.hr != null && s.hr > 0 && limit != null && s.hr > limit;
+    triggerSeconds = over ? Math.min(triggerSeconds + 1, TRIGGER_CONFIRM_SECONDS) : 0;
+    const triggered = triggerSeconds >= TRIGGER_CONFIRM_SECONDS;
+    if (triggered && (lastAlert == null || (cfg.alertMode === 1 && s.t - lastAlert >= cfg.repeatInterval))) {
+      lastAlert = s.t;
+      alerts.push(s.t);
+    }
+    points.push({ t: s.t, hr: s.hr, speed: s.speed, limit, triggered });
+  }
+  return { alerts, points };
+}
+
+// ---- Settings ----------------------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+
+function readNumber(id, def, min, max) {
+  const value = Number($(id).value);
+  if ($(id).value.trim() === "" || !Number.isFinite(value)) return { value: def, invalid: true };
+  return { value: clamp(Math.round(value), min, max), invalid: false };
+}
+
+// Reads the settings and applies the same fallbacks as the app.
+function readConfig() {
+  const hints = {};
+  let easyPace = parsePace($("easyPace").value);
+  let fastPace = parsePace($("fastPace").value);
+  if (easyPace == null) hints.easyPaceHint = "Invalid: the app uses " + fmtPace(DEFAULTS.easyPace);
+  if (fastPace == null) hints.fastPaceHint = "Invalid: the app uses " + fmtPace(DEFAULTS.fastPace);
+  easyPace = easyPace ?? DEFAULTS.easyPace;
+  fastPace = fastPace ?? DEFAULTS.fastPace;
+  if (easyPace <= fastPace) {
+    hints.easyPaceHint = "Must be slower than the fast pace: the app uses the default paces";
+    easyPace = DEFAULTS.easyPace;
+    fastPace = DEFAULTS.fastPace;
+  }
+  const easyHr = readNumber("easyHr", DEFAULTS.easyHr, 40, 250);
+  const fastHr = readNumber("fastHr", DEFAULTS.fastHr, 40, 250);
+  if (easyHr.invalid) hints.easyHrHint = "Invalid: the app uses " + DEFAULTS.easyHr;
+  if (fastHr.invalid) hints.fastHrHint = "Invalid: the app uses " + DEFAULTS.fastHr;
+  if (!easyHr.invalid && !fastHr.invalid && easyHr.value > fastHr.value) {
+    hints.fastHrHint = "Lower than at easy pace: the limit falls with faster paces";
+  }
+  for (const id of ["easyPaceHint", "fastPaceHint", "easyHrHint", "fastHrHint"]) {
+    $(id).textContent = hints[id] || "";
+    $(id).classList.toggle("error", Boolean(hints[id]));
+  }
+  return {
+    easyPace, fastPace,
+    easyHr: easyHr.value, fastHr: fastHr.value,
+    windowMinutes: readNumber("windowMinutes", DEFAULTS.windowMinutes, 1, 999).value,
+    alertMode: Number($("alertMode").value),
+    repeatInterval: readNumber("repeatInterval", DEFAULTS.repeatInterval, 10, 900).value,
+  };
+}
+
+function fmtPace(sec) {
+  const s = Math.round(sec);
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+function fmtTime(sec) {
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, r = s % 60;
+  return (h > 0 ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0");
+}
+
+// ---- FIT parsing ---------------------------------------------------------------
+
+const FIT_EPOCH_OFFSET = 631065600;
+
+function parseFit(buffer) {
+  const dv = new DataView(buffer);
+  if (buffer.byteLength < 14) throw new Error("file too short");
+  const headerSize = dv.getUint8(0);
+  const signature = String.fromCharCode(dv.getUint8(8), dv.getUint8(9), dv.getUint8(10), dv.getUint8(11));
+  if (signature !== ".FIT") throw new Error("not a FIT file");
+  const end = Math.min(headerSize + dv.getUint32(4, true), buffer.byteLength);
+
+  const defs = {};
+  const records = [], timerEvents = [];
+  let pos = headerSize, lastTs = null, sport = null;
+
+  function readValue(offset, size, baseType, little) {
+    switch (baseType & 0x1f) {
+      case 0: case 2: case 10: case 13: return size === 1 ? nullIf(dv.getUint8(offset), 0xff) : null;
+      case 1: return size === 1 ? nullIf(dv.getInt8(offset), 0x7f) : null;
+      case 3: return size === 2 ? nullIf(dv.getInt16(offset, little), 0x7fff) : null;
+      case 4: case 11: return size === 2 ? nullIf(dv.getUint16(offset, little), 0xffff) : null;
+      case 5: return size === 4 ? nullIf(dv.getInt32(offset, little), 0x7fffffff) : null;
+      case 6: case 12: return size === 4 ? nullIf(dv.getUint32(offset, little), 0xffffffff) : null;
+      default: return null;
+    }
+  }
+  function nullIf(value, invalid) { return value === invalid ? null : value; }
+
+  while (pos < end) {
+    const header = dv.getUint8(pos++);
+    let localType, compressedTs = null;
+    if (header & 0x80) {
+      localType = (header >> 5) & 0x03;
+      const offset = header & 0x1f;
+      if (lastTs != null) {
+        let ts = lastTs - (lastTs % 32) + offset;
+        if (offset < lastTs % 32) ts += 32;
+        compressedTs = lastTs = ts;
+      }
+    } else if (header & 0x40) {
+      localType = header & 0x0f;
+      const little = dv.getUint8(pos + 1) === 0;
+      const globalNum = dv.getUint16(pos + 2, little);
+      const count = dv.getUint8(pos + 4);
+      pos += 5;
+      const fields = [];
+      for (let i = 0; i < count; i++, pos += 3) {
+        fields.push({ num: dv.getUint8(pos), size: dv.getUint8(pos + 1), baseType: dv.getUint8(pos + 2) });
+      }
+      let devSize = 0;
+      if (header & 0x20) {
+        const devCount = dv.getUint8(pos++);
+        for (let i = 0; i < devCount; i++, pos += 3) devSize += dv.getUint8(pos + 1);
+      }
+      defs[localType] = { globalNum, little, fields, devSize };
+      continue;
+    } else {
+      localType = header & 0x0f;
+    }
+    const def = defs[localType];
+    if (!def) throw new Error("corrupt file (missing definition)");
+    const values = {};
+    for (const f of def.fields) {
+      values[f.num] = readValue(pos, f.size, f.baseType, def.little);
+      pos += f.size;
+    }
+    pos += def.devSize;
+    if (values[253] != null) lastTs = values[253];
+    else if (compressedTs != null) values[253] = compressedTs;
+
+    if (def.globalNum === 20 && values[253] != null) {
+      const speed = values[73] != null ? values[73] / 1000 : (values[6] != null ? values[6] / 1000 : null);
+      records.push({ ts: values[253], hr: values[3], speed });
+    } else if (def.globalNum === 21 && values[0] === 0 && values[253] != null) {
+      timerEvents.push({ ts: values[253], type: values[1] });
+    } else if (def.globalNum === 18 && values[5] != null) {
+      sport = values[5];
+    }
+  }
+  if (records.length === 0) throw new Error("no recorded data");
+  records.sort((a, b) => a.ts - b.ts);
+  return { records, timerEvents, sport };
+}
+
+// Turns the records into one sample per second of timer time (pauses removed).
+function toSamples(fit) {
+  const { records, timerEvents } = fit;
+  const lastTs = records[records.length - 1].ts;
+  const intervals = [];
+  let start = null;
+  for (const e of timerEvents.sort((a, b) => a.ts - b.ts)) {
+    if (e.type === 0 && start == null) start = e.ts;
+    else if ((e.type === 1 || e.type === 4) && start != null) { intervals.push([start, e.ts]); start = null; }
+  }
+  if (start != null) intervals.push([start, lastTs + 1]);
+  if (intervals.length === 0) intervals.push([records[0].ts, lastTs + 1]);
+
+  const samples = [];
+  let t = 0, i = 0;
+  for (const [a, b] of intervals) {
+    for (let ts = a; ts < b; ts++, t++) {
+      while (i + 1 < records.length && records[i + 1].ts <= ts) i++;
+      const r = records[i];
+      const fresh = r.ts <= ts && ts - r.ts <= 5;
+      samples.push({ t, hr: fresh ? r.hr : null, speed: fresh ? r.speed : null });
+    }
+  }
+  return { samples, startTs: intervals[0][0] };
+}
+
+// ---- Runs --------------------------------------------------------------------
+
+const runs = [];
+let selectedRun = null;
+// Each run keeps its color for good, also when other runs are removed.
+let nextColorIndex = 0;
+
+function runColor(index) {
+  return index < 3 ? `var(--run-${index + 1})` : "var(--run-other)";
+}
+
+async function addFiles(files) {
+  const errors = [];
+  for (const file of files) {
+    try {
+      const fit = parseFit(await file.arrayBuffer());
+      const { samples, startTs } = toSamples(fit);
+      const date = new Date((startTs + FIT_EPOCH_OFFSET) * 1000);
+      runs.push({
+        name: file.name,
+        date: date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }),
+        sortKey: startTs,
+        isRun: fit.sport == null || fit.sport === 1,
+        colorIndex: nextColorIndex++,
+        samples,
+      });
+    } catch (e) {
+      errors.push(file.name + ": " + e.message);
+    }
+  }
+  $("fileErrors").textContent = errors.join(" · ");
+  if (runs.length > 0 && selectedRun == null) selectedRun = runs[0];
+  update();
+}
+
+// ---- Charts --------------------------------------------------------------------
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function el(name, attrs, parent) {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function text(parent, x, y, content, attrs) {
+  const node = el("text", Object.assign({ x, y }, attrs || {}), parent);
+  node.textContent = content;
+  return node;
+}
+
+function niceTicks(min, max, step) {
+  const ticks = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) ticks.push(v);
+  return ticks;
+}
+
+function chartSize(wrap) {
+  const width = Math.max(320, wrap.clientWidth);
+  return { width, height: Math.round(clamp(width * 0.5, 260, 380)) };
+}
+
+function showTip(tip, wrap, x, y, lines) {
+  tip.replaceChildren();
+  lines.forEach((line, i) => {
+    const row = document.createElement("div");
+    if (i === 0) { const b = document.createElement("b"); b.textContent = line; row.appendChild(b); }
+    else row.textContent = line;
+    tip.appendChild(row);
+  });
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  const left = x + 14 + w > wrap.clientWidth ? x - 14 - w : x + 14;
+  tip.style.left = Math.max(0, left) + "px";
+  tip.style.top = Math.max(0, y - h - 10) + "px";
+}
+
+function hideTip(tip) { tip.style.display = "none"; }
+
+// HR limit by pace, with the check-window data of all loaded runs as dots.
+function drawLimitChart(cfg, results) {
+  const wrap = $("limitWrap"), svg = $("limitChart"), tip = $("limitTip");
+  const { width, height } = chartSize(wrap);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.replaceChildren();
+  const m = { top: 28, right: 18, bottom: 40, left: 46 };
+  const pw = width - m.left - m.right, ph = height - m.top - m.bottom;
+
+  // Dots: moving samples within the check window.
+  const dots = [];
+  results.forEach(({ run, index, sim }) => {
+    for (const p of sim.points) {
+      if (p.hr == null || p.hr <= 0 || p.speed == null || p.speed < MIN_MOVING_SPEED) continue;
+      dots.push({ pace: 1000 / p.speed, hr: p.hr, t: p.t, run, index });
+    }
+  });
+
+  // Pace axis: slow on the left, fast on the right.
+  let slow = Math.max(cfg.easyPace + 75, 420), fast = Math.min(cfg.fastPace - 60, 270);
+  if (dots.length) {
+    const paces = dots.map((d) => d.pace).sort((a, b) => a - b);
+    fast = Math.min(fast, paces[Math.floor(paces.length * 0.01)] - 10);
+    slow = Math.max(slow, paces[Math.floor(paces.length * 0.99)] + 10);
+  }
+  // Walking and jogging breaks would stretch the axis: show at most 2:30 slower than the easy pace.
+  slow = Math.min(Math.ceil(slow / 30) * 30, Math.max(cfg.easyPace + 150, 480));
+  fast = Math.max(Math.floor(fast / 30) * 30, 150);
+  let hrMin = Math.min(cfg.easyHr, cfg.fastHr) - 40, hrMax = Math.max(cfg.easyHr, cfg.fastHr) + 30;
+  if (dots.length) {
+    hrMin = Math.min(hrMin, Math.min(...dots.map((d) => d.hr)) - 5);
+    hrMax = Math.max(hrMax, Math.max(...dots.map((d) => d.hr)) + 5);
+  }
+  hrMin = Math.floor(hrMin / 10) * 10;
+  hrMax = Math.ceil(hrMax / 10) * 10;
+
+  const x = (pace) => m.left + (slow - pace) / (slow - fast) * pw;
+  const paceAt = (px) => slow - (px - m.left) / pw * (slow - fast);
+  const y = (hr) => m.top + (hrMax - hr) / (hrMax - hrMin) * ph;
+
+  // Regions: no check (faster than the fast pace) and alert zone (above the line).
+  const xFast = x(Math.max(cfg.fastPace, fast));
+  el("rect", { x: xFast, y: m.top, width: m.left + pw - xFast, height: ph, fill: "var(--no-check)" }, svg);
+  const linePts = [[slow, limitAtPace(slow, cfg)], [cfg.easyPace, cfg.easyHr], [cfg.fastPace, cfg.fastHr]]
+    .filter(([p]) => p <= slow && p >= fast);
+  const zonePts = [`${m.left},${m.top}`, ...linePts.map(([p, hr]) => `${x(p)},${y(clamp(hr, hrMin, hrMax))}`), `${xFast},${m.top}`];
+  el("polygon", { points: zonePts.join(" "), fill: "var(--alert-zone)" }, svg);
+
+  // Grid and axes.
+  for (const hr of niceTicks(hrMin, hrMax, 10)) {
+    el("line", { x1: m.left, x2: m.left + pw, y1: y(hr), y2: y(hr), stroke: "var(--grid)" }, svg);
+    text(svg, m.left - 8, y(hr) + 4, String(hr), { "text-anchor": "end" });
+  }
+  for (const p of niceTicks(fast, slow, 30)) {
+    text(svg, x(p), m.top + ph + 18, fmtPace(p), { "text-anchor": "middle" });
+  }
+  el("line", { x1: m.left, x2: m.left + pw, y1: m.top + ph, y2: m.top + ph, stroke: "var(--axis)" }, svg);
+  text(svg, m.left + pw, m.top + ph + 34, "pace (min/km) → faster", { "text-anchor": "end" });
+  text(svg, m.left - 38, m.top - 12, "bpm");
+
+  // Region labels.
+  text(svg, m.left + 8, m.top + 16, "alert above the line", { class: "label halo" });
+  if (m.left + pw - xFast > 60) text(svg, (xFast + m.left + pw) / 2, m.top + 16, "no check", { "text-anchor": "middle" });
+
+  // Dots.
+  const dotLayer = el("g", {}, svg);
+  for (const d of dots) {
+    if (d.pace > slow || d.pace < fast) continue;
+    el("circle", { cx: x(d.pace), cy: y(d.hr), r: 2.6, fill: runColor(d.index), "fill-opacity": 0.55 }, dotLayer);
+  }
+
+  // Limit line and reference points.
+  el("polyline", {
+    points: linePts.map(([p, hr]) => `${x(p)},${y(hr)}`).join(" "),
+    fill: "none", stroke: "var(--limit)", "stroke-width": 2, "stroke-linejoin": "round",
+  }, svg);
+  for (const [p, hr] of [[cfg.easyPace, cfg.easyHr], [cfg.fastPace, cfg.fastHr]]) {
+    if (p > slow || p < fast) continue;
+    el("circle", { cx: x(p), cy: y(hr), r: 5, fill: "var(--limit)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    text(svg, x(p), y(hr) + 22, `${fmtPace(p)} → ${hr}`, { "text-anchor": "middle", class: "label halo" });
+  }
+
+  // Hover: nearest dot, otherwise the limit at the pointer's pace.
+  const cross = el("line", { y1: m.top, y2: m.top + ph, stroke: "var(--axis)", visibility: "hidden" }, svg);
+  const hit = el("rect", { x: m.left, y: m.top, width: pw, height: ph, fill: "transparent" }, svg);
+  hit.addEventListener("pointermove", (ev) => {
+    const r = svg.getBoundingClientRect(), sx = width / r.width;
+    const px = (ev.clientX - r.left) * sx, py = (ev.clientY - r.top) * sx;
+    let best = null, bestDist = 10 * sx;
+    for (const d of dots) {
+      const dist = Math.hypot(x(d.pace) - px, y(d.hr) - py);
+      if (dist < bestDist) { best = d; bestDist = dist; }
+    }
+    const pace = paceAt(px);
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
+    const limit = limitAtPace(pace, cfg);
+    const lines = [fmtPace(pace) + " min/km", limit == null ? "no check (faster than fast pace)" : "HR limit " + Math.round(limit) + " bpm"];
+    if (best) {
+      lines.unshift(best.run.name);
+      lines.splice(1, 0, `${fmtTime(best.t)} into the run: ${best.hr} bpm at ${fmtPace(best.pace)}`);
+    }
+    showTip(tip, wrap, px / sx, py / sx, lines);
+  });
+  hit.addEventListener("pointerleave", () => { hideTip(tip); cross.setAttribute("visibility", "hidden"); });
+
+  $("limitSub").textContent =
+    `Slower than ${fmtPace(cfg.easyPace)}: ${cfg.easyHr} bpm. Between ${fmtPace(cfg.easyPace)} and ${fmtPace(cfg.fastPace)}: ` +
+    `linear from ${cfg.easyHr} to ${cfg.fastHr} bpm. Faster than ${fmtPace(cfg.fastPace)}: no check.` +
+    (dots.length ? ` Dots: your runs, first ${cfg.windowMinutes} min.` : "");
+
+  const legend = $("limitLegend");
+  legend.replaceChildren(legendItem("line", "var(--limit)", "HR limit"), legendItem("box", "var(--alert-zone)", "alert zone"),
+    legendItem("box", "var(--no-check)", "no check"));
+  results.forEach(({ run, index }) => legend.appendChild(legendItem("dot", runColor(index), run.name)));
+}
+
+function legendItem(kind, color, label) {
+  const span = document.createElement("span");
+  const sw = document.createElement("i");
+  sw.className = "swatch" + (kind === "line" ? " line" : kind === "dashed" ? " dashed" : "");
+  if (kind === "dot") sw.style.borderRadius = "50%";
+  if (kind !== "dashed") sw.style.background = color;
+  if (kind === "box") sw.style.border = "1px solid var(--border)";
+  span.className = "legend-item";
+  span.append(sw, document.createTextNode(label));
+  return span;
+}
+
+function drawLimitTable(cfg) {
+  const table = $("limitTable");
+  table.replaceChildren();
+  const head = table.insertRow();
+  for (const h of ["Pace (min/km)", "HR limit (bpm)"]) {
+    const th = document.createElement("th"); th.textContent = h; head.appendChild(th);
+  }
+  const paces = new Set([cfg.easyPace + 60, cfg.easyPace, cfg.fastPace]);
+  for (let p = Math.floor(cfg.easyPace / 30) * 30; p > cfg.fastPace; p -= 30) paces.add(p);
+  paces.add(cfg.fastPace - 15);
+  for (const p of [...paces].sort((a, b) => b - a)) {
+    const row = table.insertRow();
+    const limit = limitAtPace(p, cfg);
+    row.insertCell().textContent = fmtPace(p) + (p === cfg.easyPace ? " (easy pace)" : p === cfg.fastPace ? " (fast pace)" : "");
+    row.insertCell().textContent = limit == null ? "no check" : String(Math.round(limit));
+  }
+}
+
+function drawRunTable(results) {
+  const table = $("runTable");
+  table.hidden = results.length === 0;
+  table.replaceChildren();
+  const head = table.insertRow();
+  for (const [h, cls] of [["Run", ""], ["Date", ""], ["First alert", "num"], ["Alerts", "num"], ["", ""]]) {
+    const th = document.createElement("th"); th.textContent = h; th.className = cls; head.appendChild(th);
+  }
+  for (const { run, index, sim } of results) {
+    const row = table.insertRow();
+    row.className = "selectable" + (run === selectedRun ? " selected" : "");
+    const nameCell = row.insertCell();
+    nameCell.appendChild(legendItem("dot", runColor(index), run.name + (run.isRun ? "" : " (not a run)")));
+    row.insertCell().textContent = run.date;
+    const first = row.insertCell();
+    first.className = "num";
+    if (sim.alerts.length) { first.textContent = fmtTime(sim.alerts[0]); first.classList.add("alert-text"); }
+    else first.textContent = "none";
+    const count = row.insertCell(); count.className = "num"; count.textContent = String(sim.alerts.length);
+    const actions = row.insertCell(); actions.className = "num";
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.className = "secondary"; remove.textContent = "Remove";
+    remove.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      runs.splice(runs.indexOf(run), 1);
+      if (selectedRun === run) selectedRun = runs[0] || null;
+      update();
+    });
+    actions.appendChild(remove);
+    row.addEventListener("click", () => { selectedRun = run; update(); });
+  }
+}
+
+// HR and HR limit over the check window of the selected run, with the alerts.
+function drawReplay(cfg, result) {
+  const card = $("replayCard");
+  card.hidden = !result;
+  if (!result) return;
+  const { run, index, sim } = result;
+  const wrap = $("replayWrap"), svg = $("replayChart"), tip = $("replayTip");
+  const { width, height } = chartSize(wrap);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.replaceChildren();
+  const m = { top: 28, right: 18, bottom: 40, left: 46 };
+  const pw = width - m.left - m.right, ph = height - m.top - m.bottom;
+  const pts = sim.points;
+  const tMax = Math.max(cfg.windowMinutes * 60, 60);
+  const values = pts.flatMap((p) => [p.hr, p.limit]).filter((v) => v != null && v > 0);
+  const hrMin = Math.floor((Math.min(...values, 100) - 5) / 10) * 10;
+  const hrMax = Math.ceil((Math.max(...values, 140) + 5) / 10) * 10;
+  const x = (t) => m.left + t / tMax * pw;
+  const y = (hr) => m.top + (hrMax - hr) / (hrMax - hrMin) * ph;
+
+  // Triggered stretches as a wash.
+  let startT = null;
+  pts.forEach((p, i) => {
+    if (p.triggered && startT == null) startT = p.t;
+    if ((!p.triggered || i === pts.length - 1) && startT != null) {
+      el("rect", { x: x(startT), y: m.top, width: Math.max(1, x(p.t) - x(startT)), height: ph, fill: "var(--alert-zone)" }, svg);
+      startT = null;
+    }
+  });
+
+  for (const hr of niceTicks(hrMin, hrMax, 10)) {
+    el("line", { x1: m.left, x2: m.left + pw, y1: y(hr), y2: y(hr), stroke: "var(--grid)" }, svg);
+    text(svg, m.left - 8, y(hr) + 4, String(hr), { "text-anchor": "end" });
+  }
+  const step = tMax <= 600 ? 60 : tMax <= 1800 ? 300 : 600;
+  for (const t of niceTicks(0, tMax, step)) text(svg, x(t), m.top + ph + 18, fmtTime(t), { "text-anchor": "middle" });
+  el("line", { x1: m.left, x2: m.left + pw, y1: m.top + ph, y2: m.top + ph, stroke: "var(--axis)" }, svg);
+  text(svg, m.left + pw, m.top + ph + 34, "timer time (pauses removed)", { "text-anchor": "end" });
+  text(svg, m.left - 38, m.top - 10, "bpm");
+
+  // Lines with gaps where there is no value.
+  function path(get) {
+    let d = "", pen = false;
+    for (const p of pts) {
+      const v = get(p);
+      if (v == null || v <= 0) { pen = false; continue; }
+      d += (pen ? "L" : "M") + x(p.t).toFixed(1) + "," + y(v).toFixed(1);
+      pen = true;
+    }
+    return d;
+  }
+  el("path", { d: path((p) => p.limit), fill: "none", stroke: "var(--limit)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+  el("path", { d: path((p) => p.hr), fill: "none", stroke: runColor(index), "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+
+  // Alerts.
+  sim.alerts.forEach((t, i) => {
+    el("line", { x1: x(t), x2: x(t), y1: m.top - 4, y2: m.top + ph, stroke: "var(--critical)", "stroke-width": 1.5 }, svg);
+    if (i === 0 || x(t) - x(sim.alerts[i - 1]) > 44) {
+      text(svg, x(t), m.top - 8, "⚠ " + fmtTime(t), { "text-anchor": "middle", class: "alert-label halo" });
+    }
+  });
+
+  const cross = el("line", { y1: m.top, y2: m.top + ph, stroke: "var(--axis)", visibility: "hidden" }, svg);
+  const hit = el("rect", { x: m.left, y: m.top, width: pw, height: ph, fill: "transparent" }, svg);
+  hit.addEventListener("pointermove", (ev) => {
+    const r = svg.getBoundingClientRect(), sx = width / r.width;
+    const px = (ev.clientX - r.left) * sx;
+    const t = Math.round((px - m.left) / pw * tMax);
+    const p = pts[clamp(t, 0, pts.length - 1)];
+    if (!p) return;
+    cross.setAttribute("x1", x(p.t)); cross.setAttribute("x2", x(p.t)); cross.setAttribute("visibility", "visible");
+    const lines = [fmtTime(p.t),
+      "HR " + (p.hr ? p.hr + " bpm" : "–"),
+      "Pace " + (p.speed && p.speed >= MIN_MOVING_SPEED ? fmtPace(1000 / p.speed) : "standing / –"),
+      "HR limit " + (p.limit != null ? Math.round(p.limit) + " bpm" : "no check") + " (pace incl. 60 s average)"];
+    if (sim.alerts.includes(p.t)) lines.push("⚠ alert");
+    else if (p.triggered) lines.push("HR! shown on the watch");
+    showTip(tip, wrap, x(p.t) / sx, (ev.clientY - r.top), lines);
+  });
+  hit.addEventListener("pointerleave", () => { hideTip(tip); cross.setAttribute("visibility", "hidden"); });
+
+  $("replaySub").textContent = `${run.name}, ${run.date}. ` + (sim.alerts.length
+    ? `${sim.alerts.length} alert${sim.alerts.length > 1 ? "s" : ""}, the first after ${fmtTime(sim.alerts[0])}.`
+    : "No alert.") + " Click a run in the table above to replay another one.";
+  $("replayLegend").replaceChildren(legendItem("line", runColor(index), "heart rate"), legendItem("dashed", "", "HR limit at the current pace"),
+    legendItem("box", "var(--alert-zone)", "HR! shown (condition held 5 s)"), legendItem("line", "var(--critical)", "alert (tone / vibration)"));
+}
+
+// ---- Wiring --------------------------------------------------------------------
+
+function update() {
+  const cfg = readConfig();
+  const results = runs
+    .map((run) => ({ run, index: run.colorIndex, sim: simulate(run, cfg) }))
+    .sort((a, b) => a.run.sortKey - b.run.sortKey);
+  drawLimitChart(cfg, results);
+  drawLimitTable(cfg);
+  drawRunTable(results);
+  drawReplay(cfg, results.find((r) => r.run === selectedRun));
+}
+
+for (const id of ["easyPace", "easyHr", "fastPace", "fastHr", "windowMinutes", "alertMode", "repeatInterval"]) {
+  $(id).addEventListener("input", update);
+}
+
+$("applyLt").addEventListener("click", () => {
+  const pace = parsePace($("ltPace").value);
+  const hr = Number($("ltHr").value);
+  $("ltPaceHint").textContent = pace == null ? "Enter a pace like 4:05" : "";
+  $("ltPaceHint").classList.toggle("error", pace == null);
+  const hrOk = Number.isFinite(hr) && hr >= 80 && hr <= 230;
+  $("ltHrHint").textContent = hrOk ? "" : "Enter a heart rate between 80 and 230";
+  $("ltHrHint").classList.toggle("error", !hrOk);
+  if (pace == null || !hrOk) return;
+  $("fastPace").value = fmtPace(Math.min(pace + 40, MAX_PACE));
+  $("fastHr").value = Math.round(hr * 0.89);
+  $("easyPace").value = fmtPace(Math.min(pace + 145, MAX_PACE));
+  $("easyHr").value = Math.round(hr * 0.79);
+  update();
+});
+
+const drop = $("drop");
+$("fileInput").addEventListener("change", (ev) => { addFiles([...ev.target.files]); ev.target.value = ""; });
+drop.addEventListener("dragover", (ev) => { ev.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (ev) => {
+  ev.preventDefault();
+  drop.classList.remove("over");
+  addFiles([...ev.dataTransfer.files]);
+});
+
+let resizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(update, 100); });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", update);
+
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+.DS_Store
+.vscode
+**bin
+# monkeyc intermediate files, only the .prg in build/ is committed
+build/*
+!build/WarmupHrGuard.prg

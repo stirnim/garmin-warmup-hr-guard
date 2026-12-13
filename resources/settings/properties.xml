@@ -1,0 +1,13 @@
+<properties>
+    <!-- Defaults. Users can change them in the Connect IQ app / Garmin Express. -->
+    <property id="windowMinutes" type="number">5</property>
+    <property id="easyPace" type="string">6:30</property>
+    <property id="easyHeartRate" type="number">125</property>
+    <property id="fastPace" type="string">4:45</property>
+    <property id="fastHeartRate" type="number">140</property>
+    <property id="alertMode" type="number">1</property>
+    <property id="repeatIntervalSeconds" type="number">30</property>
+    <property id="vibrationEnabled" type="boolean">true</property>
+    <property id="vibrationDurationSeconds" type="number">5</property>
+    <property id="toneEnabled" type="boolean">true</property>
+</properties>

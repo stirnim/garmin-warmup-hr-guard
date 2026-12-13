@@ -1,0 +1,26 @@
+<strings>
+    <string id="AppName">Warmup HR Guard</string>
+    <string id="label">WARMUP HR</string>
+    <string id="alertText">HR!</string>
+
+    <!-- Settings (Connect IQ app / Garmin Express) -->
+    <string id="windowMinutesTitle">Check window (min)</string>
+    <string id="windowMinutesPrompt">Check for implausible heart rates during the first minutes of the activity (pauses do not count)</string>
+    <string id="easyPaceTitle">Easy pace (min/km)</string>
+    <string id="easyPacePrompt">Easy reference pace, e.g. 6:30 (2:00 to 15:00). Slower paces use the HR limit at easy pace.</string>
+    <string id="easyHeartRateTitle">HR limit at easy pace (bpm)</string>
+    <string id="easyHeartRatePrompt">Alert when the heart rate is above this value at the easy pace or slower</string>
+    <string id="fastPaceTitle">Fast pace (min/km)</string>
+    <string id="fastPacePrompt">Fast reference pace, e.g. 4:45 (2:00 to 15:00). No check at faster paces.</string>
+    <string id="fastHeartRateTitle">HR limit at fast pace (bpm)</string>
+    <string id="fastHeartRatePrompt">Alert when the heart rate is above this value at the fast pace. Between the two paces the limit is interpolated.</string>
+    <string id="alertModeTitle">Alert mode</string>
+    <string id="alertModeOnce">Once per activity</string>
+    <string id="alertModeRepeat">Repeat within the check window</string>
+    <string id="repeatIntervalTitle">Repeat interval (s)</string>
+    <string id="repeatIntervalPrompt">Minimum time between alerts in repeat mode (at least the vibration duration)</string>
+    <string id="vibrationEnabledTitle">Vibration</string>
+    <string id="vibrationDurationTitle">Vibration duration (s)</string>
+    <string id="vibrationDurationPrompt">How long the watch vibrates when the alert starts</string>
+    <string id="toneEnabledTitle">Alert tone (once at start)</string>
+</strings>

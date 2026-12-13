@@ -1,0 +1,35 @@
+<settings>
+    <setting propertyKey="@Properties.windowMinutes" title="@Strings.windowMinutesTitle" prompt="@Strings.windowMinutesPrompt">
+        <settingConfig type="numeric" min="1" max="999" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.easyPace" title="@Strings.easyPaceTitle" prompt="@Strings.easyPacePrompt">
+        <settingConfig type="alphaNumeric" maxLength="5" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.easyHeartRate" title="@Strings.easyHeartRateTitle" prompt="@Strings.easyHeartRatePrompt">
+        <settingConfig type="numeric" min="40" max="250" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.fastPace" title="@Strings.fastPaceTitle" prompt="@Strings.fastPacePrompt">
+        <settingConfig type="alphaNumeric" maxLength="5" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.fastHeartRate" title="@Strings.fastHeartRateTitle" prompt="@Strings.fastHeartRatePrompt">
+        <settingConfig type="numeric" min="40" max="250" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.alertMode" title="@Strings.alertModeTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.alertModeOnce</listEntry>
+            <listEntry value="1">@Strings.alertModeRepeat</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.repeatIntervalSeconds" title="@Strings.repeatIntervalTitle" prompt="@Strings.repeatIntervalPrompt">
+        <settingConfig type="numeric" min="10" max="900" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.vibrationEnabled" title="@Strings.vibrationEnabledTitle">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.vibrationDurationSeconds" title="@Strings.vibrationDurationTitle" prompt="@Strings.vibrationDurationPrompt">
+        <settingConfig type="numeric" min="1" max="30" required="true" />
+    </setting>
+    <setting propertyKey="@Properties.toneEnabled" title="@Strings.toneEnabledTitle">
+        <settingConfig type="boolean" />
+    </setting>
+</settings>
